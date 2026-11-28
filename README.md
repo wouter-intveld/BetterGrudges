@@ -65,6 +65,7 @@ tagged my mob, ganked me, left the group. Or write your own.
 | `/grudge quiet` | Stop printing new entries to chat |
 | `/grudge minimap` | Hide or show the minimap button |
 | `/grudge marks` | Hide or show the marks on unit frames and nameplates |
+| `/tt <text>` | Whisper your target (also `/targettell`); without text, opens a whisper to them |
 
 The book is shared by all your characters, one book per realm.
 

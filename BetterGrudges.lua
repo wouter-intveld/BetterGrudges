@@ -377,6 +377,25 @@ end
 
 local ShowBook -- the book window, defined below
 
+-- /tt message (or /targettell) whispers your target. The standalone BetterTell
+-- addon does the same and steps aside when this one is loaded.
+local SendChat = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+SLASH_BETTERGRUDGESTELL1 = "/tt"
+SLASH_BETTERGRUDGESTELL2 = "/targettell"
+SlashCmdList.BETTERGRUDGESTELL = function(msg)
+    local name = UnitIsPlayer("target") and GetUnitName("target", true)
+    if not name then
+        Print("target a player first.")
+        return
+    end
+    msg = strtrim(msg or "")
+    if msg == "" then
+        ChatFrame_SendTell(name) -- no text: open the chat box ready to whisper them
+    else
+        SendChat(msg, "WHISPER", nil, name)
+    end
+end
+
 SLASH_BETTERGRUDGES1 = "/grudge"
 SLASH_BETTERGRUDGES2 = "/grudges"
 SlashCmdList.BETTERGRUDGES = function(msg)
@@ -399,6 +418,7 @@ SlashCmdList.BETTERGRUDGES = function(msg)
         print("  /grudge quiet - don't print new entries")
         print("  /grudge minimap - hide or show the minimap button")
         print("  /grudge marks - hide or show the marks on unit frames and nameplates")
+        print("  /tt <text> - whisper your target (also /targettell)")
     elseif cmd == "config" then
         Settings.OpenToCategory(settingsCategory:GetID())
     elseif cmd == "marks" then
