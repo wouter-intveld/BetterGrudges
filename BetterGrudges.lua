@@ -81,17 +81,52 @@ local function Record(name, guid)
     return p
 end
 
+-- A level as the game shows it: -1 is a player too far above you to tell.
+local function LevelText(level)
+    return level == -1 and "??" or tostring(level)
+end
+
 local function Describe(e)
     local text = KIND[e.k].text:format(e.s or "")
     if e.busy then text = text .. " while you were fighting something else" end
     if e.z and e.z ~= "" then text = text .. " in " .. e.z end
+    -- Who you were and the levels on both sides; older entries don't have them.
+    local who = {}
+    if e.l then who[#who + 1] = "level " .. LevelText(e.l) end
+    if e.me then
+        who[#who + 1] = "you: " .. e.me .. (e.ml and (", level " .. LevelText(e.ml)) or "")
+    end
+    if #who > 0 then text = text .. " (" .. table.concat(who, "; ") .. ")" end
     return text
+end
+
+-- Units that can be checked by name: what you're looking at, and every nameplate.
+local function EachUnit(fn)
+    for _, unit in ipairs({ "target", "focus", "mouseover" }) do fn(unit) end
+    for i = 1, 40 do fn("nameplate" .. i) end
+end
+
+-- The level of the player with this book name, read from a unit that is
+-- them (in sight or in your group), or nil when none is or the game hides it.
+local function LevelByName(name)
+    local level
+    local function Check(unit)
+        if level or not Yes(UnitExists(unit)) or UnitBookName(unit) ~= name then return end
+        local l = UnitLevel(unit)
+        if not issecret(l) and l and l ~= 0 then level = l end
+    end
+    EachUnit(Check)
+    local group = IsInRaid() and "raid" or "party"
+    for i = 1, GetNumGroupMembers() do Check(group .. i) end
+    return level
 end
 
 local function Add(name, guid, kind, extra)
     name = Ambiguate(name, "none")
     local p = Record(name, guid)
-    local e = { t = time(), k = kind, z = GetZoneText() }
+    local myLevel = UnitLevel("player")
+    local e = { t = time(), k = kind, z = GetZoneText(), me = myName, l = LevelByName(name),
+        ml = not issecret(myLevel) and myLevel or nil }
     for key, value in pairs(extra or {}) do e[key] = value end
     p.entries[#p.entries + 1] = e
     p.seen = e.t
@@ -204,12 +239,6 @@ end
 -- Recording. This client keeps the combat log from addons, so everything
 -- here comes from unit state, your own buffs and chat messages.
 ---------------------------------------------------------------------------
-
--- Units that can be checked by name: what you're looking at, and every nameplate.
-local function EachUnit(fn)
-    for _, unit in ipairs({ "target", "focus", "mouseover" }) do fn(unit) end
-    for i = 1, 40 do fn("nameplate" .. i) end
-end
 
 -- Your killer is the hostile player who had you targeted when you died; a
 -- creature with you targeted too means you were busy with it.
