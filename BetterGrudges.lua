@@ -42,6 +42,11 @@ end
 -- values): reading or testing one is an error, so check before using them.
 local issecret = issecretvalue or function() return false end
 
+-- A unit test's answer, with a hidden one counted as no.
+local function Yes(value)
+    return not issecret(value) and value
+end
+
 -- A unit's name as the book keys it ("Name", or "Name-Realm" for another
 -- realm), or nil when the game hides it.
 local function UnitBookName(unit)
@@ -211,8 +216,9 @@ end
 local function OnPlayerDead()
     local killers, seen, busy = {}, {}, nil
     EachUnit(function(unit)
-        if not (UnitExists(unit) and UnitIsUnit(unit .. "target", "player") and UnitCanAttack("player", unit)) then return end
-        if UnitIsPlayer(unit) then
+        if not (Yes(UnitExists(unit)) and Yes(UnitIsUnit(unit .. "target", "player"))
+            and Yes(UnitCanAttack("player", unit))) then return end
+        if Yes(UnitIsPlayer(unit)) then
             local guid = UnitGUID(unit)
             local name = UnitBookName(unit)
             if name and guid and not issecret(guid) and not seen[guid] then
@@ -323,7 +329,7 @@ end
 local function OnUnitTooltip(tooltip)
     local _, unit = tooltip:GetUnit()
     -- The unit token itself can be hidden, and passing it on is an error.
-    if not unit or issecret(unit) or not UnitIsPlayer(unit) or UnitIsUnit(unit, "player") then return end
+    if not unit or issecret(unit) or not Yes(UnitIsPlayer(unit)) or Yes(UnitIsUnit(unit, "player")) then return end
     local name = UnitBookName(unit)
     local p = name and Book()[name]
     if p and not p.race then Record(name, UnitGUID(unit)) end -- added by name: learn race and class now
@@ -337,7 +343,7 @@ end
 -- A name typed in any case, or "target", to the key it has in the book.
 local function FindName(arg)
     if arg:lower() == "target" then
-        if UnitIsPlayer("target") and UnitBookName("target") then return UnitBookName("target"), UnitGUID("target") end
+        if Yes(UnitIsPlayer("target")) and UnitBookName("target") then return UnitBookName("target"), UnitGUID("target") end
         return nil
     end
     local lower = arg:lower()
@@ -499,7 +505,7 @@ StaticPopupDialogs.BETTERGRUDGES_NEW = {
     hideOnEscape = true,
     OnShow = function(self)
         local box = self.EditBox or self.editBox
-        if UnitIsPlayer("target") and not UnitIsUnit("target", "player") then
+        if Yes(UnitIsPlayer("target")) and not Yes(UnitIsUnit("target", "player")) then
             box:SetText(UnitBookName("target") or "")
             box:HighlightText()
         end
@@ -509,7 +515,7 @@ StaticPopupDialogs.BETTERGRUDGES_NEW = {
         if text == "" then return end
         local name, guid = FindName(text)
         if not name then return end
-        if not guid and UnitIsPlayer("target") and UnitBookName("target") == name then
+        if not guid and Yes(UnitIsPlayer("target")) and UnitBookName("target") == name then
             guid = UnitGUID("target")
         end
         Record(name, guid)
@@ -569,7 +575,7 @@ local function AddMenuEntry(_, root, context)
     local unit = context and context.unit
     if unit and issecret(unit) then return end
     local name, guid
-    if unit and UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
+    if unit and Yes(UnitIsPlayer(unit)) and not Yes(UnitIsUnit(unit, "player")) then
         name, guid = UnitBookName(unit), UnitGUID(unit)
     elseif context and context.name and not unit then
         name = context.server and context.server ~= "" and (context.name .. "-" .. context.server) or context.name
@@ -628,7 +634,7 @@ local function MarkFrame(unit)
 end
 
 local function MarkState(unit)
-    if not (UnitExists(unit) and UnitIsPlayer(unit)) or UnitIsUnit(unit, "player") then return nil end
+    if not (Yes(UnitExists(unit)) and Yes(UnitIsPlayer(unit))) or Yes(UnitIsUnit(unit, "player")) then return nil end
     local name = UnitBookName(unit)
     local p = name and Book()[name]
     if not p then return nil end
@@ -676,7 +682,7 @@ UpdateMarks = function()
     UpdateFrameMark("focus")
     for unit, m in pairs(marks) do
         if unit:find("^nameplate") then
-            if UnitExists(unit) then UpdatePlateMark(unit) else m:Hide() end
+            if Yes(UnitExists(unit)) then UpdatePlateMark(unit) else m:Hide() end
         end
     end
 end
